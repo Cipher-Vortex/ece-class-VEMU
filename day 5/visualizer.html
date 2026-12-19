@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 5 — Sliding Window & Prefix Sum Visualizer</title>
+<style>
+  :root { --bg: #0f172a; --card: #1e293b; --accent: #38bdf8; --green: #4ade80; --yellow: #facc15; --pink: #f472b6; --text: #f8fafc; --muted: #94a3b8; }
+  * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, sans-serif; }
+  body { margin: 0; background: var(--bg); color: var(--text); padding: 20px; }
+  .container { max-width: 1400px; margin: 0 auto; }
+  h1 { color: var(--accent); margin-bottom: 4px; font-size: 1.6rem; }
+  .sub { color: var(--muted); margin-bottom: 16px; font-size: 0.92rem; }
+  .panel { background: var(--card); border-radius: 12px; padding: 16px; margin-bottom: 14px; border: 1px solid #334155; }
+  .controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+  .field { display: flex; flex-direction: column; gap: 5px; }
+  label { font-size: 0.8rem; color: var(--muted); font-weight: 600; }
+  select, input, textarea { background: #0f172a; color: var(--text); border: 1px solid #475569; border-radius: 8px; padding: 8px 12px; font-size: 0.92rem; }
+  textarea { font-family: Consolas, monospace; font-size: 0.85rem; line-height: 1.45; width: 100%; min-height: 240px; resize: vertical; }
+  button { background: var(--accent); color: #0f172a; border: none; border-radius: 8px; padding: 9px 16px; font-weight: 700; cursor: pointer; font-size: 0.9rem; }
+  button.sec { background: #334155; color: var(--text); }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  .grid { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 14px; align-items: start; }
+  @media (max-width: 1000px) { .grid { grid-template-columns: 1fr; } }
+  .stage-label { font-size: 0.75rem; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; margin-top: 8px; }
+  .stage { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; padding: 14px 10px 10px; min-height: 98px; align-items: center; }
+  .cell { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+  .box { min-width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; background: #0f172a; border: 2px solid #475569; border-radius: 10px; font-size: 1.05rem; font-weight: 700; padding: 0 10px; transition: all 0.2s; }
+  .box.win { border-color: #38bdf8; background: rgba(56, 189, 248, 0.16); color: #e0f2fe; box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.2); }
+  .box.active { border-color: var(--yellow); background: rgba(250, 204, 21, 0.16); color: var(--yellow); transform: translateY(-2px); }
+  .box.found { border-color: var(--green); background: rgba(74, 222, 128, 0.2); color: var(--green); transform: translateY(-2px); }
+  .box.leave { border-color: #f87171; background: rgba(248, 113, 113, 0.16); color: #fca5a5; }
+  .box.dim { opacity: 0.35; }
+  .idx { font-size: 0.72rem; color: var(--muted); }
+  .ptr { font-size: 0.75rem; font-weight: 700; min-height: 20px; display: flex; gap: 4px; align-items: center; }
+  .ptr-tag { padding: 1px 6px; border-radius: 4px; font-size: 0.72rem; font-weight: 700; }
+  .ptr-l { background: rgba(56, 189, 248, 0.2); color: #38bdf8; border: 1px solid #38bdf8; }
+  .ptr-r { background: rgba(244, 114, 182, 0.2); color: #f472b6; border: 1px solid #f472b6; }
+  .ptr-other { background: rgba(250, 204, 21, 0.18); color: var(--yellow); border: 1px solid var(--yellow); }
+  .vars { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; align-items: center; }
+  .var-pill { background: #0f172a; border: 1px solid #334155; border-radius: 6px; padding: 4px 10px; font-family: Consolas, monospace; font-size: 0.82rem; color: var(--accent); }
+  .var-pill.changed { border-color: var(--yellow); background: rgba(250, 204, 21, 0.15); color: var(--yellow); }
+  .loop-pill { background: rgba(168, 85, 247, 0.16); border: 1px solid #a855f7; border-radius: 6px; padding: 4px 10px; font-family: Consolas, monospace; font-size: 0.82rem; color: #e9d5ff; font-weight: 700; }
+  .cond-pill { border-radius: 6px; padding: 4px 10px; font-family: Consolas, monospace; font-size: 0.82rem; font-weight: 700; }
+  .cond-pill.t { background: rgba(74, 222, 128, 0.16); border: 1px solid var(--green); color: var(--green); }
+  .cond-pill.f { background: rgba(248, 113, 113, 0.16); border: 1px solid #f87171; color: #fca5a5; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 0.75rem; font-weight: 700; margin-right: 8px; background: #334155; color: var(--text); }
+  .badge.cmp { background: rgba(250, 204, 21, 0.2); color: var(--yellow); }
+  .badge.ok { background: rgba(74, 222, 128, 0.2); color: var(--green); }
+  .badge.loop { background: rgba(168, 85, 247, 0.25); color: #e9d5ff; }
+  .status { background: #0f172a; border-left: 4px solid var(--accent); padding: 10px 14px; border-radius: 6px; font-family: Consolas, monospace; font-size: 0.9rem; margin-top: 8px; }
+  .nav { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 12px; }
+  .step-count { color: var(--muted); font-size: 0.85rem; margin-left: auto; }
+  .panel-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .mini-btn { padding: 4px 10px; font-size: 0.78rem; border-radius: 6px; }
+  .code-view { background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 8px 0; font-family: Consolas, monospace; font-size: 0.84rem; line-height: 1.55; max-height: 360px; overflow-y: auto; }
+  .code-line { display: flex; align-items: baseline; padding: 2px 10px; border-left: 3px solid transparent; white-space: pre; }
+  .code-line.active-line { background: rgba(56, 189, 248, 0.16); border-left-color: var(--accent); color: #fff; }
+  .code-line.loop-line { background: rgba(168, 85, 247, 0.14); border-left-color: #a855f7; }
+  .ln-num { width: 30px; flex-shrink: 0; color: #64748b; user-select: none; text-align: right; padding-right: 10px; }
+  .ln-arrow { width: 18px; flex-shrink: 0; color: var(--accent); font-weight: 700; }
+  .ln-text { flex: 1; }
+  .ln-note { margin-left: 12px; padding: 1px 7px; border-radius: 4px; background: rgba(56, 189, 248, 0.18); color: var(--accent); font-size: 0.76rem; white-space: nowrap; }
+  .console-box { background: #020617; border: 1px solid #334155; border-radius: 8px; padding: 10px 12px; font-family: Consolas, monospace; font-size: 0.85rem; min-height: 76px; max-height: 150px; overflow-y: auto; }
+  .console-line { color: #cbd5e1; padding: 2px 0; }
+  .console-line.new-out { color: var(--green); font-weight: 700; }
+  .console-empty { color: #475569; font-style: italic; }
+  .log { max-height: 200px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+  .log-item { padding: 7px 10px; border-radius: 6px; background: #0f172a; font-family: Consolas, monospace; font-size: 0.82rem; color: var(--muted); border-left: 3px solid transparent; cursor: pointer; }
+  .log-item.cur { color: var(--text); border-left-color: var(--green); background: rgba(74, 222, 128, 0.1); }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Day 5: Sliding Window &amp; Prefix Sum Visualizer</h1>
+  <div class="sub">Watch window expansion/contraction, prefix sum construction, and every line of Python code execute in real time.</div>
+
+  <div class="panel">
+    <div class="controls">
+      <div class="field">
+        <label>Algorithm</label>
+        <select id="algo" onchange="onAlgoChange()">
+          <option value="fixed">1. Fixed Sliding Window (All Sums)</option>
+          <option value="maxk">2. Max Sum Subarray of Size K</option>
+          <option value="mink">3. Min Sum Subarray of Size K</option>
+          <option value="avgk">4. Average of Subarrays of Size K</option>
+          <option value="varmin">5. Variable Window (Min Len >= Target)</option>
+          <option value="maxones">6. Max Consecutive Ones (K Flips)</option>
+          <option value="prefix">7. Prefix Sum Construction</option>
+          <option value="rangesum">8. Range Sum Query (L..R)</option>
+          <option value="eqidx">9. Equilibrium Index (Left == Right)</option>
+          <option value="leftright">10. Left &amp; Right Sum Arrays</option>
+        </select>
+      </div>
+      <div class="field" style="flex:1; min-width: 190px;">
+        <label id="arrLabel">Array (space-separated)</label>
+        <input id="arrInput" value="2 1 5 1 3 2">
+      </div>
+      <div class="field" id="paramField">
+        <label id="paramLabel">Window Size K</label>
+        <input id="paramInput" value="3" style="width: 110px;">
+      </div>
+      <button onclick="build()">Generate Steps</button>
+      <button class="sec" onclick="runPythonCode()" style="background:#4ade80;color:#0f172a;">▶ Run My Python Code</button>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div>
+      <div class="panel">
+        <div class="vars" id="varsBox"></div>
+        <div class="stage-label" id="mainLabel">Array / Sliding Window</div>
+        <div class="stage" id="stage"></div>
+        <div class="stage-label" id="auxLabel" style="display:none;"></div>
+        <div class="stage" id="auxStage" style="display:none; padding-top:6px;"></div>
+        <div class="status" id="status">Click "Generate Steps" to start.</div>
+        <div class="nav">
+          <button class="sec" id="resetBtn" onclick="jump(0)">⏮ Reset</button>
+          <button class="sec" id="prevBtn" onclick="go(-1)">◀ Prev</button>
+          <button id="nextBtn" onclick="go(1)">Next ▶</button>
+          <button class="sec" id="playBtn" onclick="togglePlay()">▶ Auto Play</button>
+          <label style="margin-left:8px;">Speed:</label>
+          <input type="range" id="speed" min="200" max="1500" value="800" style="width:110px; padding:0;">
+          <span class="step-count" id="stepCount">Step 0 / 0</span>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <label style="margin:0;">Real-Time Console Output</label>
+        </div>
+        <div class="console-box" id="consoleBox"><div class="console-empty">No output yet...</div></div>
+      </div>
+    </div>
+
+    <div>
+      <div class="panel">
+        <div class="panel-head">
+          <label style="margin:0;">Live Line-by-Line Code Breakdown</label>
+          <button class="sec mini-btn" id="modeBtn" onclick="toggleCodeMode()">✏ Edit Code</button>
+        </div>
+        <div class="code-view" id="codeView"></div>
+        <textarea id="codeBox" style="display:none;"></textarea>
+      </div>
+
+      <div class="panel">
+        <label>Iteration Breakdown (Click any step to jump)</label>
+        <div class="log" id="logBox"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/pyodide/v0.25.1/full/pyodide.js"></script>
+<script>
+let steps = [], cur = 0, timer = null, editMode = false;
+
+const defaults = {
+  fixed: {
+    arr: "2 1 5 1 3 2", param: "3", showParam: true, paramLabel: "Window Size K",
+    code: `window_sum = sum(arr[:k])\nresults = [window_sum]\nfor right in range(k, len(arr)):\n    window_sum += arr[right] - arr[right - k]\n    results.append(window_sum)\nprint("All window sums:", results)`
+  },
+  maxk: {
+    arr: "2 1 5 1 3 2", param: "3", showParam: true, paramLabel: "Window Size K",
+    code: `window_sum = sum(arr[:k])\nmax_sum = window_sum\nfor i in range(k, len(arr)):\n    window_sum += arr[i] - arr[i - k]\n    if window_sum > max_sum:\n        max_sum = window_sum\nprint("Max sum:", max_sum)`
+  },
+  mink: {
+    arr: "2 1 5 1 3 2", param: "3", showParam: true, paramLabel: "Window Size K",
+    code: `window_sum = sum(arr[:k])\nmin_sum = window_sum\nfor i in range(k, len(arr)):\n    window_sum += arr[i] - arr[i - k]\n    if window_sum < min_sum:\n        min_sum = window_sum\nprint("Min sum:", min_sum)`
+  },
+  avgk: {
+    arr: "1 3 2 6 -1 4 1 8 2", param: "5", showParam: true, paramLabel: "Window Size K",
+    code: `window_sum = sum(arr[:k])\navgs = [round(window_sum / k, 2)]\nfor i in range(k, len(arr)):\n    window_sum += arr[i] - arr[i - k]\n    avgs.append(round(window_sum / k, 2))\nprint("Averages:", avgs)`
+  },
+  varmin: {
+    arr: "2 3 1 2 4 3", param: "7", showParam: true, paramLabel: "Target Sum",
+    code: `left, window_sum, min_len = 0, 0, float("inf")\nfor right in range(len(arr)):\n    window_sum += arr[right]\n    while window_sum >= target:\n        min_len = min(min_len, right - left + 1)\n        window_sum -= arr[left]\n        left += 1\nprint("Smallest length:", min_len)`
+  },
+  maxones: {
+    arr: "1 1 0 0 1 1 1 0 1", param: "1", showParam: true, paramLabel: "Max Flips K",
+    code: `left, zeros, max_ones = 0, 0, 0\nfor right in range(len(arr)):\n    if arr[right] == 0: zeros += 1\n    while zeros > k:\n        if arr[left] == 0: zeros -= 1\n        left += 1\n    max_ones = max(max_ones, right - left + 1)\nprint("Max consecutive ones:", max_ones)`
+  },
+  prefix: {
+    arr: "2 4 6 8 10", param: "", showParam: false, paramLabel: "",
+    code: `prefix = [0] * len(arr)\nprefix[0] = arr[0]\nfor i in range(1, len(arr)):\n    prefix[i] = prefix[i - 1] + arr[i]\nprint("Prefix sum:", prefix)`
+  },
+  rangesum: {
+    arr: "3 1 4 1 5 9", param: "1 4", showParam: true, paramLabel: "Query L R",
+    code: `prefix = [0] * (len(arr) + 1)\nfor i in range(len(arr)):\n    prefix[i + 1] = prefix[i] + arr[i]\nrange_sum = prefix[r + 1] - prefix[l]\nprint(f"Sum[{l}..{r}] =", range_sum)`
+  },
+  eqidx: {
+    arr: "1 7 3 6 5 6", param: "", showParam: false, paramLabel: "",
+    code: `total_sum = sum(arr)\nleft_sum, eq_idx = 0, -1\nfor i in range(len(arr)):\n    right_sum = total_sum - left_sum - arr[i]\n    if left_sum == right_sum:\n        eq_idx = i; break\n    left_sum += arr[i]\nprint("Equilibrium index:", eq_idx)`
+  },
+  leftright: {
+    arr: "10 4 8 3", param: "", showParam: false, paramLabel: "",
+    code: `left_sum = [0] * len(arr)\nright_sum = [0] * len(arr)\nfor i in range(1, len(arr)):\n    left_sum[i] = left_sum[i - 1] + arr[i - 1]\nfor i in range(len(arr) - 2, -1, -1):\n    right_sum[i] = right_sum[i + 1] + arr[i + 1]\nprint("Left:", left_sum, "Right:", right_sum)`
+  }
+};
+
+function setCodeMode(isEdit) {
+  editMode = isEdit;
+  document.getElementById("codeBox").style.display = isEdit ? "block" : "none";
+  document.getElementById("codeView").style.display = isEdit ? "none" : "block";
+  document.getElementById("modeBtn").textContent = isEdit ? "👁 Live Trace" : "✏ Edit Code";
+}
+function toggleCodeMode() { setCodeMode(!editMode); if (!editMode) render(); }
+function escHtml(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+function mkPtrs(pairs) {
+  const p = {};
+  for (const [idx, name] of pairs) if (idx >= 0) p[idx] = p[idx] ? `${p[idx]}, ${name}` : name;
+  return p;
+}
+function winRange(l, r) {
+  const res = [];
+  for (let i = l; i <= r; i++) res.push(i);
+  return res;
+}
+
+function onAlgoChange() {
+  const d = defaults[document.getElementById("algo").value];
+  document.getElementById("arrInput").value = d.arr;
+  document.getElementById("paramInput").value = d.param;
+  document.getElementById("paramField").style.display = d.showParam ? "flex" : "none";
+  document.getElementById("paramLabel").textContent = d.paramLabel;
+  document.getElementById("codeBox").value = d.code;
+  build();
+}
+
+function snap(arr, ptrs, opts = {}) {
+  steps.push({
+    arr: [...arr],
+    ptrs: { ...ptrs },
+    win: opts.win || [],
+    active: opts.active || [],
+    found: opts.found || [],
+    leave: opts.leave || [],
+    dim: opts.dim || [],
+    aux: opts.aux ? [...opts.aux] : null,
+    auxLabel: opts.auxLabel || "",
+    auxActive: opts.auxActive || [],
+    msg: opts.msg || "",
+    line: opts.line || null,
+    vars: opts.vars || null,
+    loop: opts.loop || "",
+    cond: opts.cond || null,
+    note: opts.note || "",
+    out: opts.out ? [...opts.out] : [],
+    newOutCount: opts.newOutCount || 0
+  });
+}
+
+function build() {
+  stopPlay();
+  setCodeMode(false);
+  steps = []; cur = 0;
+  const algo = document.getElementById("algo").value;
+  const arr = document.getElementById("arrInput").value.trim().split(/\s+/).map(Number);
+  const paramRaw = document.getElementById("paramInput").value.trim();
+  const k = Number(paramRaw);
+
+  if (algo === "fixed" || algo === "maxk" || algo === "mink" || algo === "avgk") {
+    if (!k || k <= 0 || k > arr.length) {
+      snap(arr, {}, { msg: `Invalid K=${k} for array of length ${arr.length}` });
+      render(); return;
+    }
+    let wsum = arr.slice(0, k).reduce((a, b) => a + b, 0);
+    let best = wsum, bestStart = 0;
+    let res = algo === "avgk" ? [Number((wsum / k).toFixed(2))] : [wsum];
+    let out = [];
+    snap(arr, mkPtrs([[0, "L"], [k - 1, "R"]]), {
+      win: winRange(0, k - 1), line: 1,
+      vars: { k, window_sum: wsum, ...(algo === "maxk" ? { max_sum: best } : algo === "mink" ? { min_sum: best } : {}) },
+      note: `initial window [0..${k - 1}] sum = ${wsum}`,
+      msg: `Initial window [0..${k - 1}] sum = ${wsum}`, out
+    });
+    for (let i = k; i < arr.length; i++) {
+      const leaving = i - k;
+      wsum += arr[i] - arr[leaving];
+      if (algo === "fixed") res.push(wsum);
+      if (algo === "avgk") res.push(Number((wsum / k).toFixed(2)));
+      let improved = false;
+      if (algo === "maxk" && wsum > best) { best = wsum; bestStart = i - k + 1; improved = true; }
+      if (algo === "mink" && wsum < best) { best = wsum; bestStart = i - k + 1; improved = true; }
+      snap(arr, mkPtrs([[i - k + 1, "L"], [i, "R"]]), {
+        win: winRange(i - k + 1, i), leave: [leaving], active: [i],
+        line: 4, loop: `slide iter ${i - k + 1}: [${i - k + 1}..${i}]`,
+        vars: { k, i, leaving: arr[leaving], entering: arr[i], window_sum: wsum, ...(algo === "maxk" ? { max_sum: best } : algo === "mink" ? { min_sum: best } : {}) },
+        note: `-${arr[leaving]} +${arr[i]} => ${wsum}`,
+        msg: `Slide to [${i - k + 1}..${i}]: -${arr[leaving]} + ${arr[i]} = ${wsum}${improved ? " (new best!)" : ""}`, out
+      });
+    }
+    const finalLine = algo === "fixed" ? 6 : algo === "avgk" ? 6 : 7;
+    const outStr = algo === "fixed" ? `All window sums: [${res.join(", ")}]`
+      : algo === "avgk" ? `Averages: [${res.join(", ")}]`
+      : algo === "maxk" ? `Max sum: ${best}` : `Min sum: ${best}`;
+    out = [outStr];
+    snap(arr, {}, {
+      found: (algo === "maxk" || algo === "mink") ? winRange(bestStart, bestStart + k - 1) : [],
+      line: finalLine, vars: { k, ...(algo === "maxk" ? { max_sum: best } : algo === "mink" ? { min_sum: best } : {}) },
+      note: `prints "${outStr}"`, msg: outStr, out, newOutCount: 1
+    });
+  }
+  else if (algo === "varmin") {
+    const target = k;
+    let l = 0, wsum = 0, minLen = Infinity, out = [];
+    for (let r = 0; r < arr.length; r++) {
+      wsum += arr[r];
+      snap(arr, mkPtrs([[l, "L"], [r, "R"]]), {
+        win: winRange(l, r), active: [r], line: 3,
+        loop: `expand right=${r}`, vars: { target, left: l, right: r, window_sum: wsum, min_len: minLen === Infinity ? "inf" : minLen },
+        cond: { text: `sum(${wsum}) >= ${target}`, ok: wsum >= target },
+        note: `expand +${arr[r]} => ${wsum}`, msg: `Expand R=${r} (+${arr[r]}): window [${l}..${r}], sum=${wsum}`, out
+      });
+      while (wsum >= target) {
+        minLen = Math.min(minLen, r - l + 1);
+        const rem = arr[l];
+        snap(arr, mkPtrs([[l, "L"], [r, "R"]]), {
+          win: winRange(l, r), found: winRange(l, r), leave: [l], line: 5,
+          loop: `contract left=${l}`, vars: { target, left: l, right: r, window_sum: wsum, min_len: minLen },
+          cond: { text: `${wsum} >= ${target}`, ok: true },
+          note: `min_len=${minLen}, drop arr[${l}]=${rem}`, msg: `Valid [${l}..${r}] len=${r - l + 1}! min_len=${minLen}, contract L++`, out
+        });
+        wsum -= rem; l++;
+      }
+    }
+    const ans = minLen === Infinity ? 0 : minLen;
+    out = [`Smallest length: ${ans}`];
+    snap(arr, {}, { line: 8, vars: { target, min_len: ans }, note: `prints ${ans}`, msg: `Done! Smallest length = ${ans}`, out, newOutCount: 1 });
+  }
+  else if (algo === "maxones") {
+    const flips = k;
+    let l = 0, zeros = 0, maxOnes = 0, bestRange = [], out = [];
+    for (let r = 0; r < arr.length; r++) {
+      if (arr[r] === 0) zeros++;
+      snap(arr, mkPtrs([[l, "L"], [r, "R"]]), {
+        win: winRange(l, r), active: [r], line: 3,
+        loop: `expand right=${r}`, vars: { k: flips, left: l, right: r, zeros, max_ones: maxOnes },
+        cond: { text: `zeros(${zeros}) > ${flips}`, ok: zeros > flips },
+        note: `zeros=${zeros}`, msg: `Expand R=${r} (val=${arr[r]}): zeros=${zeros}`, out
+      });
+      while (zeros > flips) {
+        if (arr[l] === 0) zeros--;
+        snap(arr, mkPtrs([[l, "L"], [r, "R"]]), {
+          win: winRange(l, r), leave: [l], line: 6,
+          loop: `contract left=${l}`, vars: { k: flips, left: l + 1, right: r, zeros, max_ones: maxOnes },
+          note: `shrink left -> ${l + 1}`, msg: `Too many zeros! Shrink L=${l} -> ${l + 1}, zeros=${zeros}`, out
+        });
+        l++;
+      }
+      if (r - l + 1 > maxOnes) { maxOnes = r - l + 1; bestRange = winRange(l, r); }
+      snap(arr, mkPtrs([[l, "L"], [r, "R"]]), {
+        win: winRange(l, r), line: 7,
+        loop: `window [${l}..${r}]`, vars: { k: flips, left: l, right: r, zeros, max_ones: maxOnes },
+        note: `max_ones = ${maxOnes}`, msg: `Valid window [${l}..${r}] len=${r - l + 1}, max_ones=${maxOnes}`, out
+      });
+    }
+    out = [`Max consecutive ones: ${maxOnes}`];
+    snap(arr, {}, { found: bestRange, line: 8, vars: { k: flips, max_ones: maxOnes }, note: `prints ${maxOnes}`, msg: out[0], out, newOutCount: 1 });
+  }
+  else if (algo === "prefix") {
+    const pref = new Array(arr.length).fill(0);
+    pref[0] = arr[0];
+    let out = [];
+    snap(arr, { 0: "i" }, {
+      active: [0], aux: pref, auxLabel: "Prefix Sum Array", auxActive: [0],
+      line: 2, vars: { "prefix[0]": pref[0] }, note: `prefix[0] = ${arr[0]}`,
+      msg: `Initialize prefix[0] = arr[0] = ${arr[0]}`, out
+    });
+    for (let i = 1; i < arr.length; i++) {
+      pref[i] = pref[i - 1] + arr[i];
+      snap(arr, { [i]: "i" }, {
+        active: [i], aux: pref, auxLabel: "Prefix Sum Array", auxActive: [i - 1, i],
+        line: 4, loop: `for i=${i} (${i}/${arr.length - 1})`,
+        vars: { i, [`prefix[${i - 1}]`]: pref[i - 1], [`arr[${i}]`]: arr[i], [`prefix[${i}]`]: pref[i] },
+        note: `${pref[i - 1]} + ${arr[i]} = ${pref[i]}`,
+        msg: `prefix[${i}] = prefix[${i - 1}] (${pref[i - 1]}) + arr[${i}] (${arr[i]}) = ${pref[i]}`, out
+      });
+    }
+    out = [`Prefix sum: [${pref.join(", ")}]`];
+    snap(arr, {}, {
+      found: arr.map((_, i) => i), aux: pref, auxLabel: "Prefix Sum Array",
+      line: 5, vars: {}, note: `prints prefix`, msg: out[0], out, newOutCount: 1
+    });
+  }
+  else if (algo === "rangesum") {
+    const parts = paramRaw.split(/\s+/).map(Number);
+    const l = parts[0] || 0, r = Math.min(arr.length - 1, parts[1] ?? arr.length - 1);
+    const pref = new Array(arr.length + 1).fill(0);
+    let out = [];
+    for (let i = 0; i < arr.length; i++) {
+      pref[i + 1] = pref[i] + arr[i];
+      snap(arr, { [i]: "i" }, {
+        active: [i], aux: pref, auxLabel: "Padded Prefix Array (len n+1)", auxActive: [i + 1],
+        line: 3, loop: `build prefix i=${i}`, vars: { i, [`prefix[${i + 1}]`]: pref[i + 1] },
+        note: `prefix[${i + 1}] = ${pref[i + 1]}`, msg: `Build prefix[${i + 1}] = ${pref[i]} + ${arr[i]} = ${pref[i + 1]}`, out
+      });
+    }
+    const ans = pref[r + 1] - pref[l];
+    out = [`Sum[${l}..${r}] = ${ans}`];
+    snap(arr, mkPtrs([[l, "L"], [r, "R"]]), {
+      win: winRange(l, r), found: winRange(l, r), aux: pref, auxLabel: "Padded Prefix Array (len n+1)", auxActive: [l, r + 1],
+      line: 4, vars: { l, r, [`prefix[${r + 1}]`]: pref[r + 1], [`prefix[${l}]`]: pref[l], range_sum: ans },
+      note: `${pref[r + 1]} - ${pref[l]} = ${ans}`, msg: `O(1) Query: prefix[${r + 1}] (${pref[r + 1]}) - prefix[${l}] (${pref[l]}) = ${ans}`, out, newOutCount: 1
+    });
+  }
+  else if (algo === "eqidx") {
+    const total = arr.reduce((a, b) => a + b, 0);
+    let leftSum = 0, eq = -1, out = [];
+    snap(arr, {}, { line: 1, vars: { total_sum: total, left_sum: 0 }, note: `total_sum = ${total}`, msg: `Total sum = ${total}`, out });
+    for (let i = 0; i < arr.length; i++) {
+      const rightSum = total - leftSum - arr[i];
+      const match = leftSum === rightSum;
+      snap(arr, { [i]: "i" }, {
+        active: match ? [] : [i], found: match ? [i] : [],
+        line: match ? 6 : 5, loop: `for i=${i}`,
+        vars: { total_sum: total, i, left_sum: leftSum, [`arr[${i}]`]: arr[i], right_sum: rightSum },
+        cond: { text: `left(${leftSum}) == right(${rightSum})`, ok: match },
+        note: match ? `eq_idx = ${i}!` : `${leftSum} != ${rightSum}`,
+        msg: `i=${i}: left=${leftSum}, right=${rightSum} -> ${match ? "Equilibrium!" : "not equal"}`, out
+      });
+      if (match) { eq = i; break; }
+      leftSum += arr[i];
+    }
+    out = [`Equilibrium index: ${eq}`];
+    snap(arr, eq !== -1 ? { [eq]: "eq" } : {}, {
+      found: eq !== -1 ? [eq] : [], line: 8, vars: { eq_idx: eq }, note: `prints ${eq}`, msg: out[0], out, newOutCount: 1
+    });
+  }
+  else if (algo === "leftright") {
+    const n = arr.length;
+    const ls = new Array(n).fill(0), rs = new Array(n).fill(0);
+    let out = [];
+    for (let i = 1; i < n; i++) {
+      ls[i] = ls[i - 1] + arr[i - 1];
+      snap(arr, { [i]: "i" }, {
+        active: [i - 1], aux: ls, auxLabel: "left_sum[]", auxActive: [i],
+        line: 4, loop: `left pass i=${i}`, vars: { i, [`left_sum[${i}]`]: ls[i] },
+        note: `left_sum[${i}] = ${ls[i]}`, msg: `left_sum[${i}] = ${ls[i - 1]} + ${arr[i - 1]} = ${ls[i]}`, out
+      });
+    }
+    for (let i = n - 2; i >= 0; i--) {
+      rs[i] = rs[i + 1] + arr[i + 1];
+      snap(arr, { [i]: "i" }, {
+        active: [i + 1], aux: rs, auxLabel: "right_sum[]", auxActive: [i],
+        line: 6, loop: `right pass i=${i}`, vars: { i, [`right_sum[${i}]`]: rs[i] },
+        note: `right_sum[${i}] = ${rs[i]}`, msg: `right_sum[${i}] = ${rs[i + 1]} + ${arr[i + 1]} = ${rs[i]}`, out
+      });
+    }
+    out = [`Left: [${ls.join(", ")}] Right: [${rs.join(", ")}]`];
+    snap(arr, {}, { found: arr.map((_, i) => i), aux: rs, auxLabel: "right_sum[]", line: 7, vars: {}, note: `prints both`, msg: out[0], out, newOutCount: 1 });
+  }
+  render();
+}
+
+function renderCodeView(st) {
+  const lines = document.getElementById("codeBox").value.split("\n");
+  document.getElementById("codeView").innerHTML = lines.map((text, idx) => {
+    const ln = idx + 1;
+    const isAct = st.line === ln;
+    const isLoop = isAct && /^\s*(for|while)\b/.test(text);
+    const cls = isLoop ? "code-line active-line loop-line" : isAct ? "code-line active-line" : "code-line";
+    const note = isAct && st.note ? `<span class="ln-note">← ${escHtml(st.note)}</span>` : "";
+    return `<div class="${cls}" id="cl-${ln}"><span class="ln-num">${ln}</span><span class="ln-arrow">${isAct ? "▶" : ""}</span><span class="ln-text">${escHtml(text) || " "}</span>${note}</div>`;
+  }).join("");
+  if (st.line) {
+    const el = document.getElementById("cl-" + st.line);
+    if (el) el.scrollIntoView({ block: "nearest" });
+  }
+}
+
+function render() {
+  if (!steps.length) return;
+  const st = steps[cur];
+  const prev = cur > 0 ? steps[cur - 1] : null;
+
+  const pills = [];
+  if (st.loop) pills.push(`<span class="loop-pill">↻ ${escHtml(st.loop)}</span>`);
+  if (st.cond) pills.push(`<span class="cond-pill ${st.cond.ok ? "t" : "f"}">${escHtml(st.cond.text)} → ${st.cond.ok ? "True" : "False"}</span>`);
+  if (st.vars) {
+    for (const [k, v] of Object.entries(st.vars)) {
+      const changed = prev && prev.vars && prev.vars[k] !== v;
+      pills.push(`<span class="var-pill ${changed ? "changed" : ""}">${escHtml(k)} = ${escHtml(JSON.stringify(v))}</span>`);
+    }
+  }
+  document.getElementById("varsBox").innerHTML = pills.length ? pills.join("") : `<span class="var-pill">Ready</span>`;
+
+  document.getElementById("stage").innerHTML = st.arr.map((v, i) => {
+    const rawPtr = st.ptrs[i] || "";
+    const ptrTags = rawPtr ? rawPtr.split(",").map(s => s.trim()).filter(Boolean).map(name => {
+      if (name === "L" || name === "left") return `<span class="ptr-tag ptr-l">L →</span>`;
+      if (name === "R" || name === "right") return `<span class="ptr-tag ptr-r">← R</span>`;
+      return `<span class="ptr-tag ptr-other">${escHtml(name)}</span>`;
+    }).join("") : "";
+    const cls = st.found.includes(i) ? "found"
+      : st.leave.includes(i) ? "leave"
+      : st.active.includes(i) ? "active"
+      : st.win.includes(i) ? "win"
+      : st.dim.includes(i) ? "dim" : "";
+    return `<div class="cell"><div class="ptr">${ptrTags}</div><div class="box ${cls}">${escHtml(v)}</div><div class="idx">${i}</div></div>`;
+  }).join("");
+
+  const auxLabelEl = document.getElementById("auxLabel");
+  const auxStageEl = document.getElementById("auxStage");
+  if (st.aux) {
+    auxLabelEl.style.display = "block";
+    auxStageEl.style.display = "flex";
+    auxLabelEl.textContent = st.auxLabel || "Prefix Array";
+    auxStageEl.innerHTML = st.aux.map((v, i) => {
+      const cls = st.auxActive.includes(i) ? "active" : "";
+      return `<div class="cell"><div class="box ${cls}">${escHtml(v)}</div><div class="idx">${i}</div></div>`;
+    }).join("");
+  } else {
+    auxLabelEl.style.display = "none";
+    auxStageEl.style.display = "none";
+  }
+
+  const badge = st.found.length ? `<span class="badge ok">MATCH / DONE</span>` : st.loop ? `<span class="badge loop">LOOP</span>` : `<span class="badge cmp">STEP</span>`;
+  document.getElementById("status").innerHTML = badge + escHtml(st.msg);
+  document.getElementById("stepCount").textContent = `Step ${cur + 1} / ${steps.length}`;
+  document.getElementById("prevBtn").disabled = cur === 0;
+  document.getElementById("nextBtn").disabled = cur === steps.length - 1;
+
+  const outLines = st.out || [];
+  const newStart = outLines.length - (st.newOutCount || 0);
+  document.getElementById("consoleBox").innerHTML = outLines.length
+    ? outLines.map((line, i) => `<div class="console-line ${i >= newStart ? "new-out" : ""}">&gt; ${escHtml(line)}</div>`).join("")
+    : `<div class="console-empty">No output yet...</div>`;
+
+  if (!editMode) renderCodeView(st);
+
+  document.getElementById("logBox").innerHTML = steps.map((s, idx) =>
+    `<div class="log-item ${idx === cur ? "cur" : ""}" onclick="jump(${idx})">${s.line ? `[L${s.line}] ` : ""}Step ${idx + 1}: ${escHtml(s.msg)}</div>`
+  ).join("");
+}
+
+function jump(i) { cur = i; render(); }
+function go(d) { cur = Math.max(0, Math.min(steps.length - 1, cur + d)); render(); }
+function stopPlay() { if (timer) { clearInterval(timer); timer = null; } document.getElementById("playBtn").textContent = "▶ Auto Play"; }
+function togglePlay() {
+  if (timer) { stopPlay(); return; }
+  document.getElementById("playBtn").textContent = "⏸ Pause";
+  const ms = Number(document.getElementById("speed").value) || 800;
+  timer = setInterval(() => { if (cur < steps.length - 1) go(1); else stopPlay(); }, ms);
+}
+
+let pyodideReady = null;
+async function getPyodide() {
+  if (!pyodideReady) {
+    document.getElementById("status").textContent = "Loading Python engine (first time only, ~3s)...";
+    pyodideReady = loadPyodide();
+  }
+  return await pyodideReady;
+}
+
+async function runPythonCode() {
+  stopPlay();
+  setCodeMode(false);
+  const algo = document.getElementById("algo").value;
+  const code = document.getElementById("codeBox").value;
+  const rawArr = document.getElementById("arrInput").value.trim();
+  const rawParam = document.getElementById("paramInput").value.trim();
+  try {
+    const pyodide = await getPyodide();
+    pyodide.globals.set("USER_CODE", code);
+    pyodide.globals.set("RAW_ARR", rawArr);
+    pyodide.globals.set("RAW_PARAM", rawParam);
+    pyodide.globals.set("ALGO_NAME", algo);
+    const jsonSteps = await pyodide.runPythonAsync(`
+import sys, io, json
+
+buf = io.StringIO()
+old_stdout = sys.stdout
+sys.stdout = buf
+last_out_len = 0
+src_lines = USER_CODE.splitlines()
+loop_counts = {}
+trace_steps = []
+
+def flush_out_to_prev():
+    global last_out_len
+    cur_text = buf.getvalue()
+    if len(cur_text) > last_out_len and trace_steps:
+        added = cur_text[last_out_len:].splitlines()
+        last_out_len = len(cur_text)
+        prev = trace_steps[-1]
+        prev["out"] = prev["out"] + added
+        prev["newOutCount"] = len(added)
+
+def tracer(frame, event, arg):
+    if frame.f_code.co_filename != "<user_code>":
+        return tracer
+    if event in ("line", "return"):
+        flush_out_to_prev()
+    if event == "line":
+        locs = frame.f_locals
+        arr = locs.get("arr")
+        if isinstance(arr, list) and len(trace_steps) < 350:
+            ln = frame.f_lineno
+            line_txt = src_lines[ln - 1].strip() if 1 <= ln <= len(src_lines) else ""
+            loop_info = ""
+            if line_txt.startswith(("for ", "while ")):
+                loop_counts[ln] = loop_counts.get(ln, 0) + 1
+                loop_info = f"{line_txt.split(':')[0]} (iter {loop_counts[ln]})"
+            ptrs = {}
+            for p in ("i", "left", "right", "l", "r"):
+                if p in locs and isinstance(locs[p], int) and 0 <= locs[p] < len(arr):
+                    ptrs[locs[p]] = (ptrs[locs[p]] + ", " + p) if locs[p] in ptrs else p
+            aux = None
+            aux_label = ""
+            for ak in ("prefix", "left_sum", "right_sum"):
+                if ak in locs and isinstance(locs[ak], list):
+                    aux = list(locs[ak])
+                    aux_label = ak
+                    break
+            vdict = {k: v for k, v in locs.items() if isinstance(v, (int, float, bool, str)) and not k.startswith("_") and len(str(v)) < 24}
+            vars_str = ", ".join(f"{k}={v}" for k, v in vdict.items())
+            trace_steps.append({
+                "arr": list(arr), "ptrs": ptrs, "win": [], "active": list(ptrs.keys()), "found": [], "leave": [], "dim": [],
+                "aux": aux, "auxLabel": aux_label, "auxActive": [],
+                "line": ln, "vars": vdict, "loop": loop_info, "note": vars_str[:48],
+                "out": buf.getvalue().splitlines(), "newOutCount": 0, "msg": f"Line {ln}: {line_txt}"
+            })
+    return tracer
+
+init_arr = [int(x) for x in RAW_ARR.split() if x]
+p_parts = [int(x) for x in RAW_PARAM.split() if x.lstrip("-").isdigit()]
+env = {
+    "__name__": "__main__",
+    "arr": init_arr,
+    "k": p_parts[0] if p_parts else 3,
+    "target": p_parts[0] if p_parts else 7,
+    "l": p_parts[0] if len(p_parts) >= 1 else 0,
+    "r": p_parts[1] if len(p_parts) >= 2 else max(0, len(init_arr) - 1),
+}
+compiled = compile(USER_CODE, "<user_code>", "exec")
+sys.settrace(tracer)
+try:
+    exec(compiled, env)
+finally:
+    sys.settrace(None)
+    sys.stdout = old_stdout
+flush_out_to_prev()
+
+json.dumps(trace_steps)
+`);
+    steps = JSON.parse(jsonSteps);
+    if (!steps.length) {
+      document.getElementById("status").textContent = "Code ran, but no array (arr) was traced.";
+      return;
+    }
+    cur = 0;
+    render();
+  } catch (err) {
+    document.getElementById("status").textContent = "Python Error: " + err.message;
+  }
+}
+
+onAlgoChange();
+</script>
+</body>
+</html>

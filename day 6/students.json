@@ -1,0 +1,64 @@
+{
+  "students": [
+    {
+      "id": 101,
+      "roll_no": "ECE2401",
+      "name": "Aarav",
+      "department": "ECE",
+      "grade": "A",
+      "topics_completed": [
+        "Hashing ",
+        "Dictionary",
+        "Set"
+      ]
+    },
+    {
+      "id": 103,
+      "roll_no": "ECE2405",
+      "name": "kiran",
+      "department": "ECE",
+      "grade": "A",
+      "topics_completed": [
+        "Hashing",
+        "Set"
+      ]
+    },
+    {
+      "id": 102,
+      "roll_no": "ECE2402",
+      "name": "Diya",
+      "department": "ECE",
+      "grade": "A+",
+      "topics_completed": [
+        "Hashing",
+        "Frequency Map",
+        "Set"
+      ]
+    },
+    {
+      "id": 103,
+      "roll_no": "ECE2403",
+      "name": "Karthik",
+      "department": "ECE",
+      "grade": "A",
+      "topics_completed": [
+        "Dictionary",
+        "Two Sum Hashing",
+        "Kadane's Algorithm"
+      ]
+    },
+    {
+      "id": 104,
+      "roll_no": "ECE2404",
+      "name": "Sneha",
+      "department": "ECE",
+      "grade": "A+",
+      "topics_completed": [
+        "Set",
+        "Duplicate Detection",
+        "Grouping Anagrams"
+      ]
+    }
+  ],
+  "total_students": 5
+}

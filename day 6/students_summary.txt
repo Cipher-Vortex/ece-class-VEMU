@@ -1,0 +1,3 @@
+ECE Department - Day 6 Summary
+Topic: Plain Text File Handling
+Status: Completed

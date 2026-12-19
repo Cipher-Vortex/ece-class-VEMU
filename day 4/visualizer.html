@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 4 — Interactive Algorithm & Code Visualizer</title>
+<style>
+  :root { --bg: #0f172a; --card: #1e293b; --accent: #38bdf8; --green: #4ade80; --yellow: #facc15; --text: #f8fafc; --muted: #94a3b8; }
+  * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, sans-serif; }
+  body { margin: 0; background: var(--bg); color: var(--text); padding: 20px; }
+  .container { max-width: 1400px; margin: 0 auto; }
+  h1 { color: var(--accent); margin-bottom: 4px; font-size: 1.6rem; }
+  .sub { color: var(--muted); margin-bottom: 16px; font-size: 0.92rem; }
+  .panel { background: var(--card); border-radius: 12px; padding: 16px; margin-bottom: 14px; border: 1px solid #334155; }
+  .controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+  .field { display: flex; flex-direction: column; gap: 5px; }
+  label { font-size: 0.8rem; color: var(--muted); font-weight: 600; }
+  select, input, textarea { background: #0f172a; color: var(--text); border: 1px solid #475569; border-radius: 8px; padding: 8px 12px; font-size: 0.92rem; }
+  textarea { font-family: Consolas, monospace; font-size: 0.85rem; line-height: 1.45; width: 100%; min-height: 210px; resize: vertical; }
+  button { background: var(--accent); color: #0f172a; border: none; border-radius: 8px; padding: 9px 16px; font-weight: 700; cursor: pointer; font-size: 0.9rem; }
+  button.sec { background: #334155; color: var(--text); }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  .grid { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 14px; align-items: start; }
+  @media (max-width: 1000px) { .grid { grid-template-columns: 1fr; } }
+  .stage { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; padding: 20px 10px 14px; min-height: 110px; align-items: center; }
+  .cell { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+  .box { min-width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; background: #0f172a; border: 2px solid #475569; border-radius: 10px; font-size: 1.1rem; font-weight: 700; padding: 0 10px; transition: all 0.2s; }
+  .box.active { border-color: var(--yellow); background: rgba(250, 204, 21, 0.15); color: var(--yellow); transform: translateY(-2px); }
+  .box.found { border-color: var(--green); background: rgba(74, 222, 128, 0.2); color: var(--green); transform: translateY(-2px); }
+  .box.dim { opacity: 0.35; }
+  .idx { font-size: 0.72rem; color: var(--muted); }
+  .ptr { font-size: 0.75rem; font-weight: 700; color: var(--accent); min-height: 20px; display: flex; gap: 4px; align-items: center; }
+  .ptr-tag { padding: 1px 6px; border-radius: 4px; font-size: 0.72rem; font-weight: 700; }
+  .ptr-l { background: rgba(56, 189, 248, 0.2); color: #38bdf8; border: 1px solid #38bdf8; }
+  .ptr-r { background: rgba(244, 114, 182, 0.2); color: #f472b6; border: 1px solid #f472b6; }
+  .ptr-other { background: rgba(250, 204, 21, 0.18); color: var(--yellow); border: 1px solid var(--yellow); }
+  .box.ptr-l-box { border-color: #38bdf8; background: rgba(56, 189, 248, 0.14); color: #e0f2fe; }
+  .box.ptr-r-box { border-color: #f472b6; background: rgba(244, 114, 182, 0.14); color: #fce7f3; }
+  .vars { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; align-items: center; }
+  .var-pill { background: #0f172a; border: 1px solid #334155; border-radius: 6px; padding: 4px 10px; font-family: Consolas, monospace; font-size: 0.82rem; color: var(--accent); transition: all 0.2s; }
+  .var-pill.changed { border-color: var(--yellow); background: rgba(250, 204, 21, 0.15); color: var(--yellow); }
+  .loop-pill { background: rgba(168, 85, 247, 0.16); border: 1px solid #a855f7; border-radius: 6px; padding: 4px 10px; font-family: Consolas, monospace; font-size: 0.82rem; color: #e9d5ff; font-weight: 700; }
+  .cond-pill { border-radius: 6px; padding: 4px 10px; font-family: Consolas, monospace; font-size: 0.82rem; font-weight: 700; }
+  .cond-pill.t { background: rgba(74, 222, 128, 0.16); border: 1px solid var(--green); color: var(--green); }
+  .cond-pill.f { background: rgba(248, 113, 113, 0.16); border: 1px solid #f87171; color: #fca5a5; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 0.75rem; font-weight: 700; margin-right: 8px; background: #334155; color: var(--text); }
+  .badge.cmp { background: rgba(250, 204, 21, 0.2); color: var(--yellow); }
+  .badge.swp { background: rgba(248, 113, 113, 0.2); color: #f87171; }
+  .badge.ok { background: rgba(74, 222, 128, 0.2); color: var(--green); }
+  .badge.loop { background: rgba(168, 85, 247, 0.25); color: #e9d5ff; }
+  .bars { display: flex; gap: 6px; justify-content: center; align-items: end; height: 70px; margin-top: 6px; }
+  .bar { width: 26px; background: #334155; border-radius: 4px 4px 0 0; transition: height 0.2s, background 0.2s; }
+  .bar.active { background: var(--yellow); }
+  .bar.found { background: var(--green); }
+  .status { background: #0f172a; border-left: 4px solid var(--accent); padding: 10px 14px; border-radius: 6px; font-family: Consolas, monospace; font-size: 0.9rem; margin-top: 8px; }
+  .nav { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 12px; }
+  .step-count { color: var(--muted); font-size: 0.85rem; margin-left: auto; }
+  .panel-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .mini-btn { padding: 4px 10px; font-size: 0.78rem; border-radius: 6px; }
+  .code-view { background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 8px 0; font-family: Consolas, monospace; font-size: 0.84rem; line-height: 1.55; max-height: 360px; overflow-y: auto; }
+  .code-line { display: flex; align-items: baseline; padding: 2px 10px; border-left: 3px solid transparent; transition: background 0.15s; white-space: pre; }
+  .code-line.active-line { background: rgba(56, 189, 248, 0.16); border-left-color: var(--accent); color: #fff; }
+  .code-line.loop-line { background: rgba(168, 85, 247, 0.14); border-left-color: #a855f7; }
+  .ln-num { width: 30px; flex-shrink: 0; color: #64748b; user-select: none; text-align: right; padding-right: 10px; }
+  .ln-arrow { width: 18px; flex-shrink: 0; color: var(--accent); font-weight: 700; }
+  .ln-text { flex: 1; }
+  .ln-note { margin-left: 12px; padding: 1px 7px; border-radius: 4px; background: rgba(56, 189, 248, 0.18); color: var(--accent); font-size: 0.76rem; white-space: nowrap; }
+  .console-box { background: #020617; border: 1px solid #334155; border-radius: 8px; padding: 10px 12px; font-family: Consolas, monospace; font-size: 0.85rem; min-height: 76px; max-height: 140px; overflow-y: auto; margin-bottom: 12px; }
+  .console-line { color: #cbd5e1; padding: 2px 0; }
+  .console-line.new-out { color: var(--green); font-weight: 700; }
+  .console-empty { color: #475569; font-style: italic; }
+  .log { max-height: 200px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+  .log-item { padding: 7px 10px; border-radius: 6px; background: #0f172a; font-family: Consolas, monospace; font-size: 0.82rem; color: var(--muted); border-left: 3px solid transparent; cursor: pointer; }
+  .log-item.cur { color: var(--text); border-left-color: var(--green); background: rgba(74, 222, 128, 0.1); }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Day 4: Interactive Algorithm & Code Visualizer</h1>
+  <div class="sub">Select an algorithm, enter your input (or paste/edit Python code), and step through every iteration.</div>
+
+  <div class="panel">
+    <div class="controls">
+      <div class="field">
+        <label>Algorithm</label>
+        <select id="algo" onchange="onAlgoChange()">
+          <option value="linear">1. Linear Search</option>
+          <option value="binary">2. Binary Search (Sorted)</option>
+          <option value="firstlast">3. First & Last Occurrence (Sorted)</option>
+          <option value="bubble">4. Bubble Sort</option>
+          <option value="selection">5. Selection Sort</option>
+          <option value="insertion">6. Insertion Sort</option>
+          <option value="twoptr_intro">7. Two-Pointer Intro (Moving Inward)</option>
+          <option value="twosum">8. Two Sum (Sorted Two Pointers)</option>
+          <option value="removedup">9. Remove Duplicates (Two Pointers)</option>
+          <option value="reverse">10. Reverse Array (Two Pointers)</option>
+          <option value="palindrome">11. Palindrome Check (Two Pointers)</option>
+        </select>
+      </div>
+      <div class="field" style="flex:1; min-width: 190px;">
+        <label id="arrLabel">Array (space-separated)</label>
+        <input id="arrInput" value="4 2 7 1 9">
+      </div>
+      <div class="field" id="targetField">
+        <label>Target</label>
+        <input id="targetInput" value="7" style="width: 90px;">
+      </div>
+      <button onclick="build()">Generate Steps</button>
+      <button class="sec" onclick="runPythonCode()" style="background:#4ade80;color:#0f172a;">▶ Run My Python Code</button>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div>
+      <div class="panel">
+        <div class="vars" id="varsBox"></div>
+        <div class="stage" id="stage"></div>
+        <div class="bars" id="barsBox"></div>
+        <div class="status" id="status">Click "Generate Steps" to start.</div>
+        <div class="nav">
+          <button class="sec" id="resetBtn" onclick="jump(0)">⏮ Reset</button>
+          <button class="sec" id="prevBtn" onclick="go(-1)">◀ Prev</button>
+          <button id="nextBtn" onclick="go(1)">Next ▶</button>
+          <button class="sec" id="playBtn" onclick="togglePlay()">▶ Auto Play</button>
+          <label style="margin-left:8px;">Speed:</label>
+          <input type="range" id="speed" min="200" max="1500" value="800" style="width:110px; padding:0;">
+          <span class="step-count" id="stepCount">Step 0 / 0</span>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <label style="margin:0;">Real-Time Console Output</label>
+        </div>
+        <div class="console-box" id="consoleBox" style="margin-bottom:0;"><div class="console-empty">No output yet...</div></div>
+      </div>
+    </div>
+
+    <div>
+      <div class="panel">
+        <div class="panel-head">
+          <label style="margin:0;">Live Line-by-Line Code Breakdown</label>
+          <button class="sec mini-btn" id="modeBtn" onclick="toggleCodeMode()">✏ Edit Code</button>
+        </div>
+        <div class="code-view" id="codeView"></div>
+        <textarea id="codeBox" style="display:none; min-height:290px;"></textarea>
+      </div>
+
+      <div class="panel">
+        <label>Iteration Breakdown (Click any step to jump)</label>
+        <div class="log" id="logBox"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/pyodide/v0.25.1/full/pyodide.js"></script>
+<script>
+let steps = [], cur = 0, timer = null;
+
+const defaults = {
+  linear: {
+    arr: "4 2 7 1 9", target: "7", showTarget: true, label: "Array (space-separated)",
+    code: `arr = list(map(int, input("Enter array: ").split()))\ntarget = int(input("Enter target: "))\n\nfound = -1\nfor i in range(len(arr)):\n    if arr[i] == target:\n        found = i\n        break\nprint("Index:", found)`
+  },
+  binary: {
+    arr: "1 2 4 7 9 12", target: "7", showTarget: true, label: "Sorted Array (space-separated)",
+    code: `arr = list(map(int, input("Enter sorted array: ").split()))\ntarget = int(input("Enter target: "))\n\nlow, high, found = 0, len(arr) - 1, -1\nwhile low <= high:\n    mid = (low + high) // 2\n    if arr[mid] == target:\n        found = mid; break\n    elif arr[mid] < target:\n        low = mid + 1\n    else:\n        high = mid - 1\nprint("Index:", found)`
+  },
+  firstlast: {
+    arr: "1 2 2 2 3 4", target: "2", showTarget: true, label: "Sorted Array (space-separated)",
+    code: `first = -1\nlow, high = 0, len(arr) - 1\nwhile low <= high:\n    mid = (low + high) // 2\n    if arr[mid] == target:\n        first = mid; high = mid - 1\n    elif arr[mid] < target: low = mid + 1\n    else: high = mid - 1\n# Repeat with low = mid + 1 for last\nprint("First:", first, "Last:", last)`
+  },
+  bubble: {
+    arr: "5 1 4 2 8", target: "", showTarget: false, label: "Array (space-separated)",
+    code: `n = len(arr)\nfor i in range(n - 1):\n    for j in range(n - 1 - i):\n        if arr[j] > arr[j + 1]:\n            arr[j], arr[j + 1] = arr[j + 1], arr[j]\nprint("Sorted:", arr)`
+  },
+  selection: {
+    arr: "5 1 4 2 8", target: "", showTarget: false, label: "Array (space-separated)",
+    code: `n = len(arr)\nfor i in range(n - 1):\n    min_idx = i\n    for j in range(i + 1, n):\n        if arr[j] < arr[min_idx]:\n            min_idx = j\n    arr[i], arr[min_idx] = arr[min_idx], arr[i]\nprint("Sorted:", arr)`
+  },
+  insertion: {
+    arr: "5 1 4 2 8", target: "", showTarget: false, label: "Array (space-separated)",
+    code: `for i in range(1, len(arr)):\n    key = arr[i]\n    j = i - 1\n    while j >= 0 and arr[j] > key:\n        arr[j + 1] = arr[j]\n        j -= 1\n    arr[j + 1] = key\nprint("Sorted:", arr)`
+  },
+  twoptr_intro: {
+    arr: "10 20 30 40 50", target: "", showTarget: false, label: "Array (space-separated)",
+    code: `# Two-Pointer Technique (Left and Right Pointers Moving Inward)\n\narr = list(map(int, input("Enter array elements: ").split()))\n\nleft = 0\nright = len(arr) - 1\n\nwhile left <= right:\n    print(f"Left[{left}]={arr[left]}, Right[{right}]={arr[right]}")\n    left += 1\n    right -= 1`
+  },
+  twosum: {
+    arr: "1 2 4 6 10", target: "8", showTarget: true, label: "Sorted Array (space-separated)",
+    code: `left, right = 0, len(arr) - 1\nwhile left < right:\n    s = arr[left] + arr[right]\n    if s == target:\n        print("Pair:", arr[left], arr[right]); break\n    elif s < target:\n        left += 1\n    else:\n        right -= 1`
+  },
+  removedup: {
+    arr: "1 1 2 2 3 4 4", target: "", showTarget: false, label: "Sorted Array (space-separated)",
+    code: `write = 1\nfor read in range(1, len(arr)):\n    if arr[read] != arr[read - 1]:\n        arr[write] = arr[read]\n        write += 1\nprint("Unique:", arr[:write])`
+  },
+  reverse: {
+    arr: "10 20 30 40 50", target: "", showTarget: false, label: "Array (space-separated)",
+    code: `left, right = 0, len(arr) - 1\nwhile left < right:\n    arr[left], arr[right] = arr[right], arr[left]\n    left += 1\n    right -= 1\nprint("Reversed:", arr)`
+  },
+  palindrome: {
+    arr: "madam", target: "", showTarget: false, label: "String",
+    code: `left, right = 0, len(s) - 1\nis_pal = True\nwhile left < right:\n    if s[left] != s[right]:\n        is_pal = False; break\n    left += 1; right -= 1\nprint("Palindrome" if is_pal else "Not")`
+  }
+};
+
+let editMode = false;
+
+function setCodeMode(isEdit) {
+  editMode = isEdit;
+  document.getElementById("codeBox").style.display = isEdit ? "block" : "none";
+  document.getElementById("codeView").style.display = isEdit ? "none" : "block";
+  document.getElementById("modeBtn").textContent = isEdit ? "👁 Live Trace" : "✏ Edit Code";
+}
+
+function toggleCodeMode() {
+  setCodeMode(!editMode);
+  if (!editMode) render();
+}
+
+function escHtml(s) {
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+function onAlgoChange() {
+  const d = defaults[document.getElementById("algo").value];
+  document.getElementById("arrInput").value = d.arr;
+  document.getElementById("targetInput").value = d.target;
+  document.getElementById("targetField").style.display = d.showTarget ? "flex" : "none";
+  document.getElementById("arrLabel").textContent = d.label;
+  document.getElementById("codeBox").value = d.code;
+  build();
+}
+
+function mkPtrs(pairs) {
+  const p = {};
+  for (const [idx, name] of pairs) {
+    if (idx >= 0) p[idx] = p[idx] ? `${p[idx]}, ${name}` : name;
+  }
+  return p;
+}
+
+function snap(arr, ptrs, active, found, dim, msg, extra = {}) {
+  steps.push({
+    arr: [...arr],
+    ptrs: { ...ptrs },
+    active: active || [],
+    found: found || [],
+    dim: dim || [],
+    msg,
+    line: extra.line || null,
+    vars: extra.vars || null,
+    loop: extra.loop || "",
+    cond: extra.cond || null,
+    note: extra.note || "",
+    out: extra.out ? [...extra.out] : [],
+    newOutCount: extra.newOutCount || 0
+  });
+}
+
+function build() {
+  stopPlay();
+  setCodeMode(false);
+  steps = []; cur = 0;
+  const algo = document.getElementById("algo").value;
+  const raw = document.getElementById("arrInput").value.trim();
+  const target = Number(document.getElementById("targetInput").value);
+  let arr = algo === "palindrome" ? raw.split("") : raw.split(/\s+/).map(Number);
+
+  if (algo === "linear") {
+    let f = -1, out = [];
+    snap(arr, {}, [], [], [], `Initialize found = -1, target = ${target}`, {
+      line: 4, vars: { target, found: -1 }, note: `found = -1`, out
+    });
+    for (let i = 0; i < arr.length; i++) {
+      snap(arr, { [i]: "i" }, [i], [], [], `Loop iter ${i + 1}/${arr.length}: i = ${i}`, {
+        line: 5, vars: { target, found: f, i }, loop: `for i: iter ${i + 1}/${arr.length}`, note: `i = ${i}`, out
+      });
+      const isMatch = arr[i] === target;
+      snap(arr, { [i]: "i" }, isMatch ? [] : [i], isMatch ? [i] : [], [], `Check arr[${i}] (${arr[i]}) == ${target} -> ${isMatch}`, {
+        line: 6, vars: { target, found: f, i, [`arr[${i}]`]: arr[i] }, loop: `for i: iter ${i + 1}/${arr.length}`,
+        cond: { text: `arr[${i}] (${arr[i]}) == ${target}`, ok: isMatch },
+        note: `${arr[i]} == ${target} -> ${isMatch ? "True" : "False"}`, out
+      });
+      if (isMatch) {
+        f = i;
+        snap(arr, { [i]: "i" }, [], [i], [], `Match! found = ${i}, break loop`, {
+          line: 7, vars: { target, found: f, i }, loop: `for i: break`, note: `found = ${i}`, out
+        });
+        break;
+      }
+    }
+    out = [`Index: ${f}`];
+    snap(arr, f !== -1 ? { [f]: "found" } : {}, [], f !== -1 ? [f] : [], [], `Print output -> Index: ${f}`, {
+      line: 9, vars: { target, found: f }, note: `prints "Index: ${f}"`, out, newOutCount: 1
+    });
+  }
+  else if (algo === "binary") {
+    let l = 0, h = arr.length - 1, f = -1, iter = 0, out = [];
+    snap(arr, { [l]: "L", [h]: "H" }, [], [], [], `Init low=0, high=${h}, found=-1`, {
+      line: 4, vars: { target, low: l, high: h, found: f }, note: `low=0, high=${h}`, out
+    });
+    while (l <= h) {
+      iter++;
+      let m = Math.floor((l + h) / 2);
+      let dim = arr.map((_, idx) => (idx < l || idx > h ? idx : -1)).filter(x => x !== -1);
+      snap(arr, { [l]: "L", [h]: "H" }, [], [], dim, `While iter ${iter}: low(${l}) <= high(${h}) is True`, {
+        line: 5, vars: { target, low: l, high: h, found: f }, loop: `while low<=high: iter ${iter}`,
+        cond: { text: `${l} <= ${h}`, ok: true }, note: `iter ${iter}`, out
+      });
+      snap(arr, { [l]: "L", [h]: "H", [m]: "M" }, [m], [], dim, `Compute mid = (${l} + ${h}) // 2 = ${m} (arr[${m}]=${arr[m]})`, {
+        line: 6, vars: { target, low: l, high: h, mid: m, [`arr[${m}]`]: arr[m] }, loop: `while low<=high: iter ${iter}`,
+        note: `mid = ${m}`, out
+      });
+      if (arr[m] === target) {
+        f = m;
+        snap(arr, { [l]: "L", [h]: "H", [m]: "M" }, [], [m], dim, `arr[${m}] (${arr[m]}) == ${target} -> Found at ${m}!`, {
+          line: 8, vars: { target, low: l, high: h, mid: m, found: f }, loop: `while: break`,
+          cond: { text: `arr[${m}] (${arr[m]}) == ${target}`, ok: true }, note: `found = ${m}`, out
+        });
+        break;
+      } else if (arr[m] < target) {
+        snap(arr, { [l]: "L", [h]: "H", [m]: "M" }, [m], [], dim, `${arr[m]} < ${target} -> move low = ${m + 1}`, {
+          line: 10, vars: { target, low: m + 1, high: h, mid: m }, loop: `while low<=high: iter ${iter}`,
+          cond: { text: `arr[${m}] (${arr[m]}) < ${target}`, ok: true }, note: `low = ${m + 1}`, out
+        });
+        l = m + 1;
+      } else {
+        snap(arr, { [l]: "L", [h]: "H", [m]: "M" }, [m], [], dim, `${arr[m]} > ${target} -> move high = ${m - 1}`, {
+          line: 12, vars: { target, low: l, high: m - 1, mid: m }, loop: `while low<=high: iter ${iter}`,
+          cond: { text: `arr[${m}] (${arr[m]}) < ${target}`, ok: false }, note: `high = ${m - 1}`, out
+        });
+        h = m - 1;
+      }
+    }
+    out = [`Index: ${f}`];
+    snap(arr, f !== -1 ? { [f]: "found" } : {}, [], f !== -1 ? [f] : [], [], `Print output -> Index: ${f}`, {
+      line: 13, vars: { target, found: f }, note: `prints "Index: ${f}"`, out, newOutCount: 1
+    });
+  }
+  else if (algo === "firstlast") {
+    let first = -1, l = 0, h = arr.length - 1, iter = 0, out = [];
+    snap(arr, { [l]: "L", [h]: "H" }, [], [], [], `First pass: init first=-1, low=0, high=${h}`, {
+      line: 2, vars: { target, first, low: l, high: h }, note: `low=0, high=${h}`, out
+    });
+    while (l <= h) {
+      iter++;
+      let m = Math.floor((l + h) / 2);
+      snap(arr, { [l]: "L", [h]: "H", [m]: "M" }, [m], [], [], `First pass iter ${iter}: mid=${m} (arr[${m}]=${arr[m]})`, {
+        line: 4, vars: { target, first, low: l, high: h, mid: m }, loop: `first pass: iter ${iter}`, note: `mid = ${m}`, out
+      });
+      if (arr[m] === target) {
+        first = m;
+        snap(arr, { [m]: "M" }, [], [m], [], `Match at ${m}! Save first=${m}, search LEFT (high=${m - 1})`, {
+          line: 6, vars: { target, first, low: l, high: m - 1, mid: m }, loop: `first pass: iter ${iter}`,
+          cond: { text: `arr[${m}] == ${target}`, ok: true }, note: `first=${m}, high=${m - 1}`, out
+        });
+        h = m - 1;
+      } else if (arr[m] < target) {
+        snap(arr, { [m]: "M" }, [m], [], [], `First pass: ${arr[m]} < ${target}, go RIGHT`, {
+          line: 7, vars: { target, first, low: m + 1, high: h, mid: m }, loop: `first pass: iter ${iter}`,
+          cond: { text: `${arr[m]} < ${target}`, ok: true }, note: `low = ${m + 1}`, out
+        });
+        l = m + 1;
+      } else {
+        snap(arr, { [m]: "M" }, [m], [], [], `First pass: ${arr[m]} > ${target}, go LEFT`, {
+          line: 8, vars: { target, first, low: l, high: m - 1, mid: m }, loop: `first pass: iter ${iter}`,
+          cond: { text: `${arr[m]} < ${target}`, ok: false }, note: `high = ${m - 1}`, out
+        });
+        h = m - 1;
+      }
+    }
+    let last = -1; l = 0; h = arr.length - 1; iter = 0;
+    while (l <= h) {
+      iter++;
+      let m = Math.floor((l + h) / 2);
+      if (arr[m] === target) {
+        last = m;
+        snap(arr, { [m]: "M" }, [], [m], [], `Last pass iter ${iter}: match at ${m}, go RIGHT (low=${m + 1})`, {
+          line: 9, vars: { target, first, last, low: m + 1, high: h, mid: m }, loop: `last pass: iter ${iter}`,
+          cond: { text: `arr[${m}] == ${target}`, ok: true }, note: `last=${m}, low=${m + 1}`, out
+        });
+        l = m + 1;
+      } else if (arr[m] < target) {
+        snap(arr, { [m]: "M" }, [m], [], [], `Last pass iter ${iter}: ${arr[m]} < ${target}, go RIGHT`, {
+          line: 9, vars: { target, first, last, low: m + 1, high: h, mid: m }, loop: `last pass: iter ${iter}`, note: `low=${m + 1}`, out
+        });
+        l = m + 1;
+      } else {
+        snap(arr, { [m]: "M" }, [m], [], [], `Last pass iter ${iter}: ${arr[m]} > ${target}, go LEFT`, {
+          line: 9, vars: { target, first, last, low: l, high: m - 1, mid: m }, loop: `last pass: iter ${iter}`, note: `high=${m - 1}`, out
+        });
+        h = m - 1;
+      }
+    }
+    out = [`First: ${first} Last: ${last}`];
+    snap(arr, {}, [], first !== -1 ? [first, last] : [], [], `Done -> First = ${first}, Last = ${last}`, {
+      line: 10, vars: { target, first, last }, note: `prints "First: ${first} Last: ${last}"`, out, newOutCount: 1
+    });
+  }
+  else if (algo === "bubble") {
+    let n = arr.length, out = [];
+    snap(arr, {}, [], [], [], `n = ${n}`, { line: 1, vars: { n }, note: `n = ${n}`, out });
+    for (let i = 0; i < n - 1; i++) {
+      snap(arr, { [i]: "i" }, [], [], [], `Outer loop pass i = ${i} (of ${n - 1})`, {
+        line: 2, vars: { n, i }, loop: `outer i=${i} (pass ${i + 1}/${n - 1})`, note: `i = ${i}`, out
+      });
+      for (let j = 0; j < n - 1 - i; j++) {
+        const gt = arr[j] > arr[j + 1];
+        snap(arr, { [j]: "j", [j + 1]: "j+1" }, [j, j + 1], [], [], `i=${i}, j=${j}: compare arr[${j}]=${arr[j]} & arr[${j + 1}]=${arr[j + 1]}`, {
+          line: 4, vars: { n, i, j, [`arr[${j}]`]: arr[j], [`arr[${j + 1}]`]: arr[j + 1] },
+          loop: `outer i=${i} | inner j=${j} (${j + 1}/${n - 1 - i})`,
+          cond: { text: `${arr[j]} > ${arr[j + 1]}`, ok: gt }, note: `${arr[j]} > ${arr[j + 1]} -> ${gt ? "True" : "False"}`, out
+        });
+        if (gt) {
+          [arr[j], arr[j + 1]] = [arr[j + 1], arr[j]];
+          snap(arr, { [j]: "j", [j + 1]: "j+1" }, [j, j + 1], [], [], `Swapped -> [${arr.join(", ")}]`, {
+            line: 5, vars: { n, i, j }, loop: `outer i=${i} | inner j=${j}`, note: `swapped ${arr[j + 1]} ↔ ${arr[j]}`, out
+          });
+        }
+      }
+    }
+    out = [`Sorted: [${arr.join(", ")}]`];
+    snap(arr, {}, [], arr.map((_, i) => i), [], `Sorted! Print [${arr.join(", ")}]`, {
+      line: 6, vars: { n }, note: `prints sorted array`, out, newOutCount: 1
+    });
+  }
+  else if (algo === "selection") {
+    let n = arr.length, out = [];
+    snap(arr, {}, [], [], [], `n = ${n}`, { line: 1, vars: { n }, note: `n = ${n}`, out });
+    for (let i = 0; i < n - 1; i++) {
+      let minIdx = i;
+      snap(arr, { [i]: "i", [minIdx]: "min" }, [i], [], [], `Pass i=${i}: assume min_idx = ${i} (${arr[i]})`, {
+        line: 3, vars: { n, i, min_idx: minIdx }, loop: `outer i=${i} (${i + 1}/${n - 1})`, note: `min_idx = ${i}`, out
+      });
+      for (let j = i + 1; j < n; j++) {
+        const smaller = arr[j] < arr[minIdx];
+        if (smaller) minIdx = j;
+        snap(arr, { [i]: "i", [minIdx]: "min", [j]: "j" }, [j, minIdx], [], [], `i=${i}, j=${j}: min=${arr[minIdx]} at ${minIdx}`, {
+          line: smaller ? 6 : 5, vars: { n, i, j, min_idx: minIdx },
+          loop: `outer i=${i} | inner j=${j}`,
+          cond: { text: `arr[${j}] < arr[min]`, ok: smaller }, note: `min_idx = ${minIdx}`, out
+        });
+      }
+      [arr[i], arr[minIdx]] = [arr[minIdx], arr[i]];
+      snap(arr, { [i]: "i", [minIdx]: "min" }, [], [i], [], `Swapped idx ${i} & ${minIdx}`, {
+        line: 7, vars: { n, i, min_idx: minIdx }, loop: `outer i=${i}`, note: `placed ${arr[i]} at ${i}`, out
+      });
+    }
+    out = [`Sorted: [${arr.join(", ")}]`];
+    snap(arr, {}, [], arr.map((_, i) => i), [], `Sorted! Print [${arr.join(", ")}]`, {
+      line: 8, vars: { n }, note: `prints sorted array`, out, newOutCount: 1
+    });
+  }
+  else if (algo === "insertion") {
+    let out = [];
+    for (let i = 1; i < arr.length; i++) {
+      let key = arr[i], j = i - 1;
+      snap(arr, { [i]: "key" }, [i], [], [], `i=${i}: key = ${key}, j = ${j}`, {
+        line: 2, vars: { i, key, j }, loop: `outer i=${i} (${i}/${arr.length - 1})`, note: `key = ${key}`, out
+      });
+      while (j >= 0 && arr[j] > key) {
+        arr[j + 1] = arr[j];
+        snap(arr, { [j]: "j", [j + 1]: "j+1" }, [j, j + 1], [], [], `j=${j}: ${arr[j]} > ${key}, shift ${arr[j]} right`, {
+          line: 5, vars: { i, key, j }, loop: `outer i=${i} | while j=${j}`,
+          cond: { text: `arr[${j}] (${arr[j]}) > ${key}`, ok: true }, note: `shift -> arr[${j + 1}]`, out
+        });
+        j--;
+      }
+      arr[j + 1] = key;
+      snap(arr, { [j + 1]: "ins" }, [], [j + 1], [], `Insert key=${key} at index ${j + 1}`, {
+        line: 7, vars: { i, key, j }, loop: `outer i=${i}`, note: `arr[${j + 1}] = ${key}`, out
+      });
+    }
+    out = [`Sorted: [${arr.join(", ")}]`];
+    snap(arr, {}, [], arr.map((_, i) => i), [], `Sorted! Print [${arr.join(", ")}]`, {
+      line: 8, vars: {}, note: `prints sorted array`, out, newOutCount: 1
+    });
+  }
+  else if (algo === "twoptr_intro") {
+    let l = 0, r = arr.length - 1, iter = 0, out = [];
+    snap(arr, mkPtrs([[l, "L"]]), [], [], [], `Initialize left = 0`, {
+      line: 5, vars: { left: l }, note: `left = 0`, out
+    });
+    snap(arr, mkPtrs([[l, "L"], [r, "R"]]), [], [], [], `Initialize right = len(arr) - 1 = ${r}`, {
+      line: 6, vars: { left: l, right: r }, note: `right = ${r}`, out
+    });
+    while (l <= r) {
+      iter++;
+      const dim = arr.map((_, idx) => (idx < l || idx > r ? idx : -1)).filter(x => x !== -1);
+      snap(arr, mkPtrs([[l, "L"], [r, "R"]]), [l, r], [], dim, `While iter ${iter}: left(${l}) <= right(${r}) is True`, {
+        line: 8, vars: { left: l, right: r }, loop: `while left <= right: iter ${iter}`,
+        cond: { text: `${l} <= ${r}`, ok: true }, note: `iter ${iter}: ${l} <= ${r}`, out
+      });
+      const lineOut = `Left[${l}]=${arr[l]}, Right[${r}]=${arr[r]}`;
+      out = [...out, lineOut];
+      snap(arr, mkPtrs([[l, "L"], [r, "R"]]), [], [l, r], dim, `Print: ${lineOut}`, {
+        line: 9, vars: { left: l, right: r, [`arr[${l}]`]: arr[l], [`arr[${r}]`]: arr[r] },
+        loop: `while left <= right: iter ${iter}`, note: `prints "${lineOut}"`, out, newOutCount: 1
+      });
+      l++;
+      snap(arr, mkPtrs([[l, "L"], [r, "R"]]), [], [], dim, `Move left pointer inward: left += 1 -> ${l}`, {
+        line: 10, vars: { left: l, right: r }, loop: `while left <= right: iter ${iter}`, note: `left = ${l}`, out
+      });
+      r--;
+      snap(arr, mkPtrs([[l, "L"], [r, "R"]]), [], [], dim, `Move right pointer inward: right -= 1 -> ${r}`, {
+        line: 11, vars: { left: l, right: r }, loop: `while left <= right: iter ${iter}`, note: `right = ${r}`, out
+      });
+    }
+    snap(arr, {}, [], [], arr.map((_, i) => i), `Loop condition left(${l}) <= right(${r}) is False -> Done!`, {
+      line: 8, vars: { left: l, right: r }, cond: { text: `${l} <= ${r}`, ok: false }, note: `loop ended`, out
+    });
+  }
+  else if (algo === "twosum") {
+    let l = 0, r = arr.length - 1, ok = false, iter = 0, out = [];
+    snap(arr, { [l]: "L", [r]: "R" }, [], [], [], `Init left=0, right=${r}`, {
+      line: 1, vars: { target, left: l, right: r }, note: `left=0, right=${r}`, out
+    });
+    while (l < r) {
+      iter++;
+      let s = arr[l] + arr[r];
+      snap(arr, { [l]: "L", [r]: "R" }, [l, r], [], [], `Iter ${iter}: s = ${arr[l]} + ${arr[r]} = ${s}`, {
+        line: 3, vars: { target, left: l, right: r, s }, loop: `while left<right: iter ${iter}`, note: `s = ${s}`, out
+      });
+      if (s === target) {
+        ok = true;
+        out = [`Pair: ${arr[l]} ${arr[r]}`];
+        snap(arr, { [l]: "L", [r]: "R" }, [], [l, r], [], `L=${l}, R=${r}: ${s} == ${target} -> Found! Print Pair`, {
+          line: 5, vars: { target, left: l, right: r, s }, loop: `while: break`,
+          cond: { text: `${s} == ${target}`, ok: true }, note: `prints Pair: ${arr[l]} ${arr[r]}`, out, newOutCount: 1
+        });
+        break;
+      } else if (s < target) {
+        snap(arr, { [l]: "L", [r]: "R" }, [l, r], [], [], `L=${l}, R=${r}: ${s} < ${target} -> left += 1`, {
+          line: 7, vars: { target, left: l + 1, right: r, s }, loop: `while left<right: iter ${iter}`,
+          cond: { text: `${s} < ${target}`, ok: true }, note: `left = ${l + 1}`, out
+        });
+        l++;
+      } else {
+        snap(arr, { [l]: "L", [r]: "R" }, [l, r], [], [], `L=${l}, R=${r}: ${s} > ${target} -> right -= 1`, {
+          line: 9, vars: { target, left: l, right: r - 1, s }, loop: `while left<right: iter ${iter}`,
+          cond: { text: `${s} < ${target}`, ok: false }, note: `right = ${r - 1}`, out
+        });
+        r--;
+      }
+    }
+    if (!ok) snap(arr, {}, [], [], [], `Loop ended: no pair found`, { line: 2, vars: { target, left: l, right: r }, out });
+  }
+  else if (algo === "removedup") {
+    let w = 1, out = [];
+    snap(arr, { [w]: "W" }, [], [], [], `Init write = 1`, {
+      line: 1, vars: { write: w }, note: `write = 1`, out
+    });
+    for (let r = 1; r < arr.length; r++) {
+      const diff = arr[r] !== arr[r - 1];
+      if (diff) {
+        arr[w] = arr[r];
+        snap(arr, { [w]: "W", [r]: "R" }, [w, r], [], [], `R=${r}: ${arr[r]} != ${arr[r - 1]} -> write at W=${w}, write++`, {
+          line: 4, vars: { write: w + 1, read: r }, loop: `for read: iter ${r}/${arr.length - 1}`,
+          cond: { text: `arr[${r}] != arr[${r - 1}]`, ok: true }, note: `arr[${w}] = ${arr[r]}`, out
+        });
+        w++;
+      } else {
+        snap(arr, { [w]: "W", [r]: "R" }, [r], [], [], `R=${r}: ${arr[r]} == ${arr[r - 1]} -> skip duplicate`, {
+          line: 3, vars: { write: w, read: r }, loop: `for read: iter ${r}/${arr.length - 1}`,
+          cond: { text: `arr[${r}] != arr[${r - 1}]`, ok: false }, note: `skip`, out
+        });
+      }
+    }
+    out = [`Unique: [${arr.slice(0, w).join(", ")}]`];
+    snap(arr, {}, [], Array.from({ length: w }, (_, i) => i), Array.from({ length: arr.length - w }, (_, i) => i + w), `Unique: [${arr.slice(0, w).join(", ")}]`, {
+      line: 6, vars: { write: w }, note: `prints unique slice`, out, newOutCount: 1
+    });
+  }
+  else if (algo === "reverse") {
+    let l = 0, r = arr.length - 1, iter = 0, out = [];
+    snap(arr, { [l]: "L", [r]: "R" }, [], [], [], `Init left=0, right=${r}`, {
+      line: 1, vars: { left: l, right: r }, note: `left=0, right=${r}`, out
+    });
+    while (l < r) {
+      iter++;
+      snap(arr, { [l]: "L", [r]: "R" }, [l, r], [], [], `Iter ${iter}: Swap L=${l} (${arr[l]}) & R=${r} (${arr[r]})`, {
+        line: 3, vars: { left: l, right: r }, loop: `while left<right: iter ${iter}`,
+        cond: { text: `${l} < ${r}`, ok: true }, note: `swap ${arr[l]} ↔ ${arr[r]}`, out
+      });
+      [arr[l], arr[r]] = [arr[r], arr[l]];
+      l++; r--;
+      snap(arr, { [l]: "L", [r]: "R" }, [], [], [], `Move pointers: left=${l}, right=${r}`, {
+        line: 4, vars: { left: l, right: r }, loop: `while left<right: iter ${iter}`, note: `L=${l}, R=${r}`, out
+      });
+    }
+    out = [`Reversed: [${arr.join(", ")}]`];
+    snap(arr, {}, [], arr.map((_, i) => i), [], `Reversed! Print [${arr.join(", ")}]`, {
+      line: 6, vars: { left: l, right: r }, note: `prints reversed array`, out, newOutCount: 1
+    });
+  }
+  else if (algo === "palindrome") {
+    let l = 0, r = arr.length - 1, ok = true, iter = 0, out = [];
+    snap(arr, { [l]: "L", [r]: "R" }, [], [], [], `Init left=0, right=${r}, is_pal=True`, {
+      line: 2, vars: { left: l, right: r, is_pal: true }, note: `is_pal = True`, out
+    });
+    while (l < r) {
+      iter++;
+      if (arr[l] !== arr[r]) {
+        ok = false;
+        snap(arr, { [l]: "L", [r]: "R" }, [l, r], [], [], `Iter ${iter}: '${arr[l]}' != '${arr[r]}' -> is_pal = False, break`, {
+          line: 5, vars: { left: l, right: r, is_pal: false }, loop: `while: break`,
+          cond: { text: `'${arr[l]}' != '${arr[r]}'`, ok: true }, note: `is_pal = False`, out
+        });
+        break;
+      }
+      snap(arr, { [l]: "L", [r]: "R" }, [], [l, r], [], `Iter ${iter}: '${arr[l]}' == '${arr[r]}' -> match, move inward`, {
+        line: 6, vars: { left: l + 1, right: r - 1, is_pal: true }, loop: `while left<right: iter ${iter}`,
+        cond: { text: `'${arr[l]}' != '${arr[r]}'`, ok: false }, note: `L=${l + 1}, R=${r - 1}`, out
+      });
+      l++; r--;
+    }
+    out = [ok ? "Palindrome" : "Not"];
+    snap(arr, {}, [], ok ? arr.map((_, i) => i) : [], [], `Print -> ${out[0]}`, {
+      line: 7, vars: { is_pal: ok }, note: `prints "${out[0]}"`, out, newOutCount: 1
+    });
+  }
+  render();
+}
+
+function renderCodeView(st) {
+  const lines = document.getElementById("codeBox").value.split("\n");
+  document.getElementById("codeView").innerHTML = lines.map((text, idx) => {
+    const ln = idx + 1;
+    const isAct = st.line === ln;
+    const isLoop = isAct && /^\s*(for|while)\b/.test(text);
+    const cls = isLoop ? "code-line active-line loop-line" : isAct ? "code-line active-line" : "code-line";
+    const note = isAct && st.note ? `<span class="ln-note">← ${escHtml(st.note)}</span>` : "";
+    return `<div class="${cls}" id="cl-${ln}"><span class="ln-num">${ln}</span><span class="ln-arrow">${isAct ? "▶" : ""}</span><span class="ln-text">${escHtml(text) || " "}</span>${note}</div>`;
+  }).join("");
+  if (st.line) {
+    const el = document.getElementById("cl-" + st.line);
+    if (el) el.scrollIntoView({ block: "nearest" });
+  }
+}
+
+function render() {
+  if (!steps.length) return;
+  const st = steps[cur];
+  const prev = cur > 0 ? steps[cur - 1] : null;
+  const algo = document.getElementById("algo").value;
+
+  // Live Variable Watch + Loop Tracker + Condition Evaluation
+  const pills = [];
+  if (st.loop) pills.push(`<span class="loop-pill">↻ ${escHtml(st.loop)}</span>`);
+  if (st.cond) pills.push(`<span class="cond-pill ${st.cond.ok ? "t" : "f"}">${escHtml(st.cond.text)} → ${st.cond.ok ? "True" : "False"}</span>`);
+
+  if (st.vars) {
+    for (const [k, v] of Object.entries(st.vars)) {
+      const changed = prev && prev.vars && prev.vars[k] !== v;
+      pills.push(`<span class="var-pill ${changed ? "changed" : ""}">${escHtml(k)} = ${escHtml(JSON.stringify(v))}</span>`);
+    }
+  } else {
+    const ptrEntries = Object.entries(st.ptrs).map(([idx, name]) => `${name}=${idx} (val=${st.arr[idx]})`);
+    ptrEntries.forEach(p => pills.push(`<span class="var-pill">${escHtml(p)}</span>`));
+  }
+  document.getElementById("varsBox").innerHTML = pills.length ? pills.join("") : `<span class="var-pill">Ready</span>`;
+
+  document.getElementById("stage").innerHTML = st.arr.map((v, i) => {
+    const rawPtr = st.ptrs[i] || "";
+    const ptrTags = rawPtr ? rawPtr.split(",").map(s => s.trim()).filter(Boolean).map(name => {
+      if (name === "L" || name === "left") return `<span class="ptr-tag ptr-l">L →</span>`;
+      if (name === "R" || name === "right") return `<span class="ptr-tag ptr-r">← R</span>`;
+      return `<span class="ptr-tag ptr-other">${escHtml(name)}</span>`;
+    }).join("") : "";
+    let cls = st.found.includes(i) ? "found" : st.active.includes(i) ? "active" : st.dim.includes(i) ? "dim" : "";
+    if (!cls && rawPtr) {
+      if (rawPtr.includes("L") || rawPtr.includes("left")) cls = "ptr-l-box";
+      else if (rawPtr.includes("R") || rawPtr.includes("right")) cls = "ptr-r-box";
+    }
+    return `<div class="cell"><div class="ptr">${ptrTags}</div><div class="box ${cls}">${escHtml(v)}</div><div class="idx">${i}</div></div>`;
+  }).join("");
+
+  // Bar visualization for numeric arrays
+  if (algo !== "palindrome" && st.arr.every(x => typeof x === "number" && !Number.isNaN(x))) {
+    const maxVal = Math.max(...st.arr.map(Math.abs), 1);
+    document.getElementById("barsBox").style.display = "flex";
+    document.getElementById("barsBox").innerHTML = st.arr.map((v, i) => {
+      const h = Math.max(10, Math.round((Math.abs(v) / maxVal) * 65));
+      const cls = st.found.includes(i) ? "found" : st.active.includes(i) ? "active" : "";
+      return `<div class="bar ${cls}" style="height:${h}px" title="${v}"></div>`;
+    }).join("");
+  } else {
+    document.getElementById("barsBox").style.display = "none";
+  }
+
+  const badge = st.found.length ? `<span class="badge ok">MATCH / DONE</span>` : st.loop ? `<span class="badge loop">LOOP</span>` : st.msg.includes("Swap") ? `<span class="badge swp">SWAP</span>` : `<span class="badge cmp">STEP</span>`;
+  document.getElementById("status").innerHTML = badge + escHtml(st.msg);
+  document.getElementById("stepCount").textContent = `Step ${cur + 1} / ${steps.length}`;
+  document.getElementById("prevBtn").disabled = cur === 0;
+  document.getElementById("nextBtn").disabled = cur === steps.length - 1;
+
+  // Real-Time Console Output
+  const outLines = st.out || [];
+  const newStart = outLines.length - (st.newOutCount || 0);
+  document.getElementById("consoleBox").innerHTML = outLines.length
+    ? outLines.map((line, i) => `<div class="console-line ${i >= newStart ? "new-out" : ""}">&gt; ${escHtml(line)}</div>`).join("")
+    : `<div class="console-empty">No output yet...</div>`;
+
+  if (!editMode) renderCodeView(st);
+
+  document.getElementById("logBox").innerHTML = steps.map((s, idx) =>
+    `<div class="log-item ${idx === cur ? "cur" : ""}" onclick="jump(${idx})">${s.line ? `[L${s.line}] ` : ""}Step ${idx + 1}: ${escHtml(s.msg)}</div>`
+  ).join("");
+}
+
+function jump(i) { cur = i; render(); }
+function go(d) { cur = Math.max(0, Math.min(steps.length - 1, cur + d)); render(); }
+function stopPlay() { if (timer) { clearInterval(timer); timer = null; } document.getElementById("playBtn").textContent = "▶ Auto Play"; }
+function togglePlay() {
+  if (timer) { stopPlay(); return; }
+  document.getElementById("playBtn").textContent = "⏸ Pause";
+  const ms = Number(document.getElementById("speed").value) || 800;
+  timer = setInterval(() => { if (cur < steps.length - 1) go(1); else stopPlay(); }, ms);
+}
+
+let pyodideReady = null;
+async function getPyodide() {
+  if (!pyodideReady) {
+    document.getElementById("status").textContent = "Loading Python engine (first time only, ~3s)...";
+    pyodideReady = loadPyodide();
+  }
+  return await pyodideReady;
+}
+
+async function runPythonCode() {
+  stopPlay();
+  setCodeMode(false);
+  const algo = document.getElementById("algo").value;
+  const code = document.getElementById("codeBox").value;
+  const rawArr = document.getElementById("arrInput").value.trim();
+  const rawTarget = document.getElementById("targetInput").value.trim();
+  try {
+    const pyodide = await getPyodide();
+    pyodide.globals.set("USER_CODE", code);
+    pyodide.globals.set("USER_INPUTS", [rawArr, rawTarget]);
+    pyodide.globals.set("IS_STR", algo === "palindrome");
+    const jsonSteps = await pyodide.runPythonAsync(`
+import sys, io, json
+
+inputs = list(USER_INPUTS)
+idx = 0
+def fake_input(prompt=""):
+    global idx
+    val = inputs[idx] if idx < len(inputs) else ""
+    idx += 1
+    return val
+
+buf = io.StringIO()
+old_stdout = sys.stdout
+sys.stdout = buf
+last_out_len = 0
+src_lines = USER_CODE.splitlines()
+loop_counts = {}
+trace_steps = []
+
+def flush_out_to_prev():
+    global last_out_len
+    cur_text = buf.getvalue()
+    if len(cur_text) > last_out_len and trace_steps:
+        added = cur_text[last_out_len:].splitlines()
+        last_out_len = len(cur_text)
+        prev = trace_steps[-1]
+        prev["out"] = prev["out"] + added
+        prev["newOutCount"] = len(added)
+
+def tracer(frame, event, arg):
+    if frame.f_code.co_filename != "<user_code>":
+        return tracer
+    if event in ("line", "return"):
+        flush_out_to_prev()
+    if event == "line":
+        locs = frame.f_locals
+        arr = None
+        for k in ("arr", "s", "words"):
+            if k in locs and isinstance(locs[k], (list, str)):
+                arr = list(locs[k])
+                break
+        if arr is not None and len(trace_steps) < 350:
+            ln = frame.f_lineno
+            line_txt = src_lines[ln - 1].strip() if 1 <= ln <= len(src_lines) else ""
+            loop_info = ""
+            if line_txt.startswith(("for ", "while ")):
+                loop_counts[ln] = loop_counts.get(ln, 0) + 1
+                loop_info = f"{line_txt.split(':')[0]} (iter {loop_counts[ln]})"
+            ptrs = {}
+            for p in ("i", "j", "left", "right", "low", "high", "mid", "write", "read", "min_idx"):
+                if p in locs and isinstance(locs[p], int) and 0 <= locs[p] < len(arr):
+                    ptrs[locs[p]] = (ptrs[locs[p]] + "," + p) if locs[p] in ptrs else p
+            vdict = {
+                k: v for k, v in locs.items()
+                if isinstance(v, (int, bool, str)) and not k.startswith("_") and len(str(v)) < 24
+            }
+            vars_str = ", ".join(f"{k}={v}" for k, v in vdict.items())
+            cur_out = buf.getvalue().splitlines()
+            trace_steps.append({
+                "arr": arr,
+                "ptrs": ptrs,
+                "active": list(ptrs.keys()),
+                "found": [],
+                "dim": [],
+                "line": ln,
+                "vars": vdict,
+                "loop": loop_info,
+                "note": vars_str[:48],
+                "out": cur_out,
+                "newOutCount": 0,
+                "msg": f"Line {ln}: {line_txt}"
+            })
+    return tracer
+
+init_arr = list(inputs[0]) if IS_STR else [int(x) for x in inputs[0].split() if x]
+init_target = int(inputs[1]) if inputs[1].lstrip("-").isdigit() else 0
+env = {"input": fake_input, "__name__": "__main__", "arr": init_arr, "s": inputs[0], "target": init_target}
+compiled = compile(USER_CODE, "<user_code>", "exec")
+sys.settrace(tracer)
+try:
+    exec(compiled, env)
+finally:
+    sys.settrace(None)
+    sys.stdout = old_stdout
+flush_out_to_prev()
+
+json.dumps(trace_steps)
+`);
+    steps = JSON.parse(jsonSteps);
+    if (!steps.length) {
+      document.getElementById("status").textContent = "Code ran, but no array/string variable (arr or s) was traced.";
+      return;
+    }
+    cur = 0;
+    render();
+  } catch (err) {
+    document.getElementById("status").textContent = "Python Error: " + err.message;
+  }
+}
+
+onAlgoChange();
+</script>
+</body>
+</html>
